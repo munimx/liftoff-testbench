@@ -52,6 +52,8 @@ async function runAll() {
     cacheReadWrite,
     spaces,
     worker,
+    platform.checkBindingIntegrity(),
+    platform.checkExpectedVariables(),
     platform.checkVaultVariables(),
     platform.checkBuildScope(),
     platform.checkServiceLinks(),

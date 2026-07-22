@@ -96,6 +96,103 @@ function checkBuildScope() {
   };
 }
 
+/**
+ * Bound variables must be present *and* usable.
+ *
+ * A binding that resolves to an empty string still arrives as a set variable,
+ * so "present" is not the same as "working". Liftoff shipped exactly that bug:
+ * an empty connection URI injected `DATABASE_URL=""`, the app booted, and the
+ * first thing to touch the database failed with no usable logs. This check makes
+ * that state visible from inside the container instead of leaving it to be
+ * inferred from a crashed migration job.
+ */
+function checkBindingIntegrity() {
+  const bound = [];
+  for (const key of [...env.POSTGRES_KEYS.default, ...env.REDIS_KEYS.default]) {
+    const raw = process.env[key];
+    if (raw === undefined) continue;
+
+    if (raw === '') {
+      bound.push({ key, ok: false, detail: 'set but empty' });
+      continue;
+    }
+    try {
+      const url = new URL(raw);
+      bound.push({
+        key,
+        ok: Boolean(url.hostname),
+        detail: url.hostname ? `points at ${url.hostname}` : 'no host in URL',
+      });
+    } catch {
+      bound.push({ key, ok: false, detail: 'not a parseable URL' });
+    }
+  }
+
+  if (bound.length === 0) {
+    return {
+      name: 'Binding integrity',
+      status: 'skip',
+      detail: 'no resource bindings injected',
+    };
+  }
+
+  const broken = bound.filter((entry) => !entry.ok);
+  return {
+    name: 'Binding integrity',
+    status: broken.length === 0 ? 'pass' : 'fail',
+    detail:
+      broken.length === 0
+        ? `${bound.length} bound variable(s) present and well-formed`
+        : broken.map((entry) => `${entry.key}: ${entry.detail}`).join(', '),
+    remedy:
+      broken.length === 0
+        ? undefined
+        : 'The binding exists but carries no usable value — the resource produced no output for it.',
+  };
+}
+
+/**
+ * Asserts the variables the operator says they configured actually arrived.
+ *
+ * Set TESTBENCH_EXPECT_ENV to a comma-separated list of names. This is the
+ * direct test for config that silently fails to reach the app: change something
+ * in Liftoff, redeploy, and this line goes red if the deploy reported success
+ * without applying it.
+ */
+function checkExpectedVariables() {
+  const raw = process.env.TESTBENCH_EXPECT_ENV;
+  if (!raw) {
+    return {
+      name: 'Expected variables',
+      status: 'skip',
+      detail: 'TESTBENCH_EXPECT_ENV is not set',
+      remedy:
+        'Set TESTBENCH_EXPECT_ENV to a comma-separated list of variable names to assert a config change actually landed.',
+    };
+  }
+
+  const expected = raw
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
+  const missing = expected.filter((name) => !process.env[name]);
+
+  return {
+    name: 'Expected variables',
+    status: missing.length === 0 ? 'pass' : 'fail',
+    detail:
+      missing.length === 0
+        ? `all ${expected.length} expected variable(s) arrived`
+        : `missing: ${missing.join(', ')}`,
+    remedy:
+      missing.length === 0
+        ? undefined
+        : 'These were configured but never reached the container — the deploy did not apply the change.',
+    expected,
+    missing,
+  };
+}
+
 /** Service links inject another service's internal URL under a chosen name. */
 function checkServiceLinks() {
   const links = env.inventory().serviceLinks;
@@ -136,6 +233,8 @@ function deploymentIdentity() {
 
 module.exports = {
   checkMetadata,
+  checkBindingIntegrity,
+  checkExpectedVariables,
   checkVaultVariables,
   checkBuildScope,
   checkServiceLinks,
