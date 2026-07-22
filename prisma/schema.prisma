@@ -1,0 +1,50 @@
+// Schema for the Liftoff testbench.
+//
+// Every table exists to prove something about Liftoff, not to model a domain:
+//   Note            — a plain write/read round trip through the injected DATABASE_URL
+//   BootLog         — one row per container start, so deploy history and rollbacks
+//                     are visible and migrations are provably persistent across deploys
+//   WorkerHeartbeat — written only by the worker service, proving worker runtime
+//                     and that bindings reach a non-web component
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Note {
+  id        Int      @id @default(autoincrement())
+  body      String
+  source    String   @default("web")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("notes")
+}
+
+model BootLog {
+  id          Int      @id @default(autoincrement())
+  service     String
+  commitSha   String?  @map("commit_sha")
+  imageDigest String?  @map("image_digest")
+  region      String?
+  project     String?
+  environment String?
+  bootedAt    DateTime @default(now()) @map("booted_at")
+
+  @@index([bootedAt])
+  @@map("boot_logs")
+}
+
+model WorkerHeartbeat {
+  id        Int      @id @default(autoincrement())
+  iteration Int
+  note      String?
+  at        DateTime @default(now())
+
+  @@index([at])
+  @@map("worker_heartbeats")
+}

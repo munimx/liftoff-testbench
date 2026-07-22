@@ -1,0 +1,22 @@
+{
+  "name": "liftoff-testbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Instrumented application that deploys through Liftoff and reports on every Liftoff feature it can observe from inside the running container.",
+  "scripts": {
+    "start": "node src/server.js",
+    "worker": "node src/worker.js",
+    "migrate": "prisma migrate deploy",
+    "generate": "prisma generate"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.699.0",
+    "@prisma/client": "^5.22.0",
+    "express": "^4.21.2",
+    "prisma": "^5.22.0",
+    "redis": "^4.7.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
