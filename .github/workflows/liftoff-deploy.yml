@@ -40,7 +40,7 @@ jobs:
           CONFIGURED_DOCKERFILE_PATH: ${{ matrix.service.dockerfilePath }}
           CONFIGURED_DOCKER_CONTEXT: ${{ matrix.service.context }}
           CONFIGURED_START_COMMAND: ${{ matrix.service.command }}
-
+          TESTBENCH_BUILD_VAR: ${{ secrets.LIFTOFF_BUILD_TESTBENCH_BUILD_VAR }}
         # Capture every command's stdout+stderr to /tmp/build.log via tee. Notify
         # Liftoff (always-runs) reads the tail of this file so failed builds
         # surface the actual error in our UI instead of just "FAILED".
@@ -58,6 +58,8 @@ jobs:
           NIXPACKS_VERSION="1.29.1"
           DOCKER_BUILD_ARGS=""
           NIXPACKS_ENV_ARGS=""
+          if [ -n "${TESTBENCH_BUILD_VAR+x}" ]; then DOCKER_BUILD_ARGS="$DOCKER_BUILD_ARGS --build-arg TESTBENCH_BUILD_VAR"; fi
+          if [ -n "${TESTBENCH_BUILD_VAR+x}" ]; then NIXPACKS_ENV_ARGS="$NIXPACKS_ENV_ARGS --env TESTBENCH_BUILD_VAR=${TESTBENCH_BUILD_VAR}"; fi
 
           install_nixpacks() {
             echo "::group::nixpacks install (v$NIXPACKS_VERSION, pinned)"
